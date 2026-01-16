@@ -20,9 +20,10 @@ import Loading from "../../components/loading";
 
 export default function LogisticsPage() {
   const [user, setUser] = useState(null);
-  const [activeTab, setActiveTab] = useState("fleet");
+  const [activeTab, setActiveTab] = useState("fleet"); // Default to fleet to see assignments
   const [loading, setLoading] = useState(true);
   
+  // Data States
   const [activeDeliveries, setActiveDeliveries] = useState([]);
   const [pendingOrders, setPendingOrders] = useState([]); 
   const [drivers, setDrivers] = useState([]); 
@@ -62,6 +63,7 @@ export default function LogisticsPage() {
             await refreshData(token);
 
         } catch (error) {
+            console.error(error);
             localStorage.removeItem("token");
             navigate("/login");
         } finally {
@@ -72,7 +74,7 @@ export default function LogisticsPage() {
     init();
   }, [navigate]);
 
-  // 2. DATA REFRESH
+  // 2. DATA REFRESH (Fixed Filter Logic)
   const refreshData = async (token) => {
     try {
         const [ordersRes, driversRes] = await Promise.all([
@@ -81,19 +83,28 @@ export default function LogisticsPage() {
         ]);
 
         const allOrders = ordersRes.data || [];
-        setActiveDeliveries(allOrders.filter(o => ["dispatched", "in transit"].includes(o.status)));
         
-        // Pending Assignments: ONLY "Processing" status
-        const readyForDriver = allOrders.filter(o => 
-            o.status === "processing" && 
-            (!o.driver || !o.driver.name || ["Pending", "Assigning..."].includes(o.driver.name))
-        );
+        // 1. Active Deliveries
+        setActiveDeliveries(allOrders.filter(o => ["dispatched", "in transit"].includes(o.status.toLowerCase())));
+
+        // 2. Pending Assignment (FIXED)
+        // ✅ Added "Pending Assignment" to the check list to match your backend default
+        const unassignedOrders = allOrders.filter(o => {
+            const isProcessing = o.status.toLowerCase() === "processing";
+            const driverName = o.driver?.name || "";
+            
+            const isUnassigned = !o.driver || !driverName || 
+                                 ["Pending", "Pending Assignment", "Assigning..."].includes(driverName);
+            
+            return isProcessing && isUnassigned;
+        });
         
-        setPendingOrders(readyForDriver);
+        setPendingOrders(unassignedOrders);
         setDrivers(driversRes.data || []);
 
     } catch (e) {
         console.error("Data refresh failed", e);
+        toast.error("Failed to load data");
     }
   };
 
@@ -158,7 +169,7 @@ export default function LogisticsPage() {
   return (
     <div className="flex h-screen bg-slate-50 font-sans overflow-hidden">
       
-      {/* SIDEBAR (Removed Sign Out) */}
+      {/* SIDEBAR */}
       <aside className="w-64 bg-slate-900 text-white flex flex-col shadow-xl z-20">
         <div className="h-20 flex items-center px-6 border-b border-slate-800 bg-slate-950 gap-3">
           <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center text-white shadow-lg">
@@ -170,7 +181,7 @@ export default function LogisticsPage() {
           </div>
         </div>
 
-        <div className="p-6 flex-1"> {/* Added flex-1 */}
+        <div className="p-6 flex-1">
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center font-bold">
               {user?.firstName?.charAt(0)}
@@ -192,13 +203,12 @@ export default function LogisticsPage() {
             </button>
           </nav>
         </div>
-        {/* LOGOUT REMOVED HERE */}
       </aside>
 
       {/* MAIN CONTENT */}
       <main className="flex-1 overflow-y-auto p-8 relative">
         
-        {/* HEADER (Added Sign Out) */}
+        {/* HEADER */}
         <header className="flex justify-between items-center mb-8 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
           <h2 className="text-2xl font-bold text-slate-800">
             {activeTab === "overview" && "Live Delivery Board"}
@@ -210,7 +220,6 @@ export default function LogisticsPage() {
                 System Online
              </span>
 
-             {/* ✅ NEW LOGOUT BUTTON */}
              <button 
                 onClick={handleLogout} 
                 className="flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-lg hover:bg-red-100 transition-colors font-medium text-sm border border-red-100"
@@ -265,7 +274,7 @@ export default function LogisticsPage() {
             {/* 1. Pending Assignments */}
             <div>
                 <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                    <FiClock className="text-orange-500"/> Processing Orders (Waiting for Driver)
+                    <FiClock className="text-orange-500"/> Orders Waiting for Assignment
                 </h3>
                 {pendingOrders.length === 0 ? (
                     <div className="bg-slate-50 p-6 rounded-xl border border-dashed border-slate-300 text-center text-slate-500 text-sm">
@@ -287,7 +296,7 @@ export default function LogisticsPage() {
                 )}
             </div>
 
-            {/* 2. Driver List & ADD DRIVER CARD */}
+            {/* 2. Driver List */}
             <div>
                 <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
                     <FiTruck className="text-indigo-500" /> Active Fleet
@@ -335,7 +344,7 @@ export default function LogisticsPage() {
                         <div className="p-4 bg-orange-50 border-b border-orange-100 text-sm text-orange-800 px-6">Assigning for Order <strong>#{selectedOrder?.orderId}</strong></div>
                         <div className="p-4 max-h-[60vh] overflow-y-auto">
                             {drivers.filter(d => d.status === "Available").length === 0 ? (
-                                <div className="text-center py-8"><p className="text-red-500 font-bold mb-1">No Drivers Available</p></div>
+                                <div className="text-center py-8"><p className="text-red-500 font-bold mb-1">No Drivers Available</p><p className="text-xs text-slate-400">All drivers are currently on delivery or off duty.</p></div>
                             ) : (
                                 <div className="space-y-3">
                                     {drivers.filter(d => d.status === "Available").map(driver => (
