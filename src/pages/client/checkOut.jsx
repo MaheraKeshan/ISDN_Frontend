@@ -1,17 +1,16 @@
 /* eslint-disable no-unused-vars */
 import axios from "axios";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import { BiArrowBack, BiBuilding, BiCheckCircle, BiUpload, BiCreditCard, BiEnvelope } from "react-icons/bi";
-import { FiShoppingBag, FiTruck, FiCreditCard } from "react-icons/fi";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { BiArrowBack, BiCheckCircle, BiUpload, BiCreditCard, BiEnvelope, BiInfoCircle } from "react-icons/bi";
+import { useLocation, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 
 export default function CheckoutPage() {
   const location = useLocation();
   const navigate = useNavigate();
   
-  const [cart, setCart] = useState(location.state?.cart || []);
+  const [cart] = useState(location.state?.cart || []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Form State
@@ -62,14 +61,13 @@ export default function CheckoutPage() {
         await axios.post(
             `${import.meta.env.VITE_BACKEND_URL}orders/quote`,
             {
-                products: cart, // Sending raw cart for quote
+                products: cart, 
                 total: getTotal(),
                 address: formData.address
             },
             { headers: { Authorization: `Bearer ${token}` } }
         );
         toast.success("Proforma Invoice sent to your email!");
-        // We do NOT clear cart or redirect, as order isn't placed yet.
     } catch (error) {
         toast.error("Failed to send invoice.");
     } finally {
@@ -118,10 +116,21 @@ export default function CheckoutPage() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      toast.success(
-        <div><span className="font-bold">Order Placed!</span><br />Invoice sent to email.</div>,
-        { duration: 5000 }
-      );
+      // ✅ UX UPDATE: Different messages based on payment flow
+      if (formData.paymentMethod === 'bank') {
+          toast.success(
+            <div>
+                <span className="font-bold">Receipt Uploaded!</span><br />
+                Order submitted for payment verification.
+            </div>,
+            { duration: 5000, icon: '⏳' }
+          );
+      } else {
+          toast.success(
+            <div><span className="font-bold">Order Placed!</span><br />Order has been confirmed.</div>,
+            { duration: 5000 }
+          );
+      }
       
       localStorage.removeItem("cart");
       navigate("/order-confirmation", { state: { order: res.data } });
@@ -142,7 +151,7 @@ export default function CheckoutPage() {
       return true;
   };
 
-  if (cart.length === 0) return <div>Cart Empty</div>; // Simplified for brevity
+  if (cart.length === 0) return <div>Cart Empty</div>; 
 
   return (
     <div className="min-h-screen bg-slate-50 pt-24 pb-12 font-sans">
@@ -224,6 +233,12 @@ export default function CheckoutPage() {
                 {/* --- CONDITIONAL UI: BANK TRANSFER --- */}
                 {formData.paymentMethod === 'bank' && (
                     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="bg-slate-50 p-6 rounded-lg border border-slate-200">
+                        {/* UX: Added info box explaining the process */}
+                        <div className="bg-blue-50 border border-blue-100 text-blue-800 px-4 py-3 rounded-md flex items-start gap-2 mb-4">
+                             <BiInfoCircle className="mt-1 flex-shrink-0" />
+                             <p className="text-xs">Your order will be placed in a <strong>"Payment Review"</strong> state. Our admin team will verify your receipt before dispatching the items.</p>
+                        </div>
+
                         <div className="mb-4">
                             <p className="font-bold text-slate-800">ISDN Bank Details:</p>
                             <p className="text-sm text-slate-600 font-mono bg-white p-2 rounded border mt-1">
@@ -251,7 +266,7 @@ export default function CheckoutPage() {
                 <div className="flex justify-between font-bold text-xl text-slate-900 mt-2"><span>Total</span><span>Rs. {getTotal().toFixed(2)}</span></div>
               </div>
 
-              {/* ✅ DYNAMIC BUTTON */}
+              {/* ✅ DYNAMIC BUTTON LOGIC */}
               {formData.paymentMethod === 'invoice' ? (
                   <button
                     onClick={handleEmailInvoice}
@@ -266,7 +281,13 @@ export default function CheckoutPage() {
                     disabled={isSubmitting}
                     className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-lg shadow-lg transition-all flex justify-center items-center gap-2"
                   >
-                    {isSubmitting ? "Processing..." : <><BiCheckCircle size={20} /> Confirm Wholesale Order</>}
+                    {isSubmitting ? "Processing..." : (
+                        <>
+                           <BiCheckCircle size={20} /> 
+                           {/* Change Text for Bank Transfer to manage expectations */}
+                           {formData.paymentMethod === 'bank' ? "Submit for Payment Verification" : "Confirm Wholesale Order"}
+                        </>
+                    )}
                   </button>
               )}
 

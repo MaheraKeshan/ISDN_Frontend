@@ -2,7 +2,7 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { FiEye, FiPrinter, FiRefreshCw, FiChevronDown, FiX, FiTruck, FiUser, FiPhone, FiCreditCard, FiCheck, FiAlertCircle } from "react-icons/fi"; // Added icons
+import { FiEye, FiPrinter, FiRefreshCw, FiChevronDown, FiX, FiCheck, FiAlertCircle } from "react-icons/fi"; 
 import { motion, AnimatePresence } from "framer-motion";
 import Modal from "react-modal";
 import toast from "react-hot-toast";
@@ -17,25 +17,42 @@ export default function AdminOrdersPage() {
     const [activeOrder, setActiveOrder] = useState(null);
     const [filterStatus, setFilterStatus] = useState("all");
 
-    // NEW: Function to verify payment
+    // ✅ MODIFIED: Enhanced Error Handling & Loading State
     const handlePaymentAction = async (orderId, status) => {
         const token = localStorage.getItem("token");
+        
+        // 1. Show loading toast
+        const toastId = toast.loading(`Marking payment as ${status}...`);
+
         try {
             const res = await axios.put(
                 `${import.meta.env.VITE_BACKEND_URL}orders/${orderId}/payment`,
-                { status }, // { status: "Paid" } or { status: "Rejected" }
+                { status }, // Payload: { status: "Paid" } or { status: "Rejected" }
                 { headers: { Authorization: "Bearer " + token } }
             );
             
-            toast.success(`Payment marked as ${status}`);
+            // 2. Success Update
+            toast.success(`Payment updated: ${status}`, { id: toastId });
             
-            // Update local state
+            // 3. Update Local State with the FRESH order from backend
+            // (The backend should return the updated order with status 'pending' if approved)
             const updatedOrder = res.data.order;
-            setOrders(orders.map(o => o.orderId === orderId ? updatedOrder : o));
-            setActiveOrder(updatedOrder); // Update modal view
+            
+            setOrders(prevOrders => prevOrders.map(o => o.orderId === orderId ? updatedOrder : o));
+            
+            // If the modal is open, update the active view too
+            if (activeOrder && activeOrder.orderId === orderId) {
+                setActiveOrder(updatedOrder); 
+            }
 
         } catch (error) {
-            toast.error("Failed to update payment status");
+            console.error("Payment Action Error:", error);
+            
+            // 4. Extract EXACT error from Backend
+            const backendError = error.response?.data?.message || error.response?.data?.error || "Server Error";
+            const detailedError = error.response?.data?.errorDetails || ""; // If you send detailed errors
+            
+            toast.error(`Failed: ${backendError} ${detailedError}`, { id: toastId, duration: 5000 });
         }
     };
 
@@ -66,8 +83,10 @@ export default function AdminOrdersPage() {
     };
 
     const updateOrderStatus = async (orderId, newStatus) => {
+        const token = localStorage.getItem("token");
+        const toastId = toast.loading("Updating status...");
+        
         try {
-            const token = localStorage.getItem("token");
             await axios.put(
                 `${import.meta.env.VITE_BACKEND_URL}orders/${orderId}/${newStatus}`,
                 {},
@@ -82,9 +101,10 @@ export default function AdminOrdersPage() {
                 setActiveOrder({ ...activeOrder, status: newStatus });
             }
             
-            toast.success(`Order status updated to ${newStatus}`);
+            toast.success(`Status updated to ${newStatus}`, { id: toastId });
         } catch (e) {
-            toast.error("Failed to update order status");
+            const err = e.response?.data?.message || "Update failed";
+            toast.error(err, { id: toastId });
             console.error(e);
         }
     };
@@ -95,6 +115,7 @@ export default function AdminOrdersPage() {
 
     const getStatusColor = (status) => {
         switch(status.toLowerCase()) {
+            case 'payment_review': return 'bg-orange-100 text-orange-800 border-orange-200';
             case 'pending': return 'bg-yellow-100 text-yellow-800';
             case 'processing': return 'bg-blue-100 text-blue-800';
             case 'dispatched': return 'bg-indigo-100 text-indigo-800';
@@ -109,7 +130,7 @@ export default function AdminOrdersPage() {
     return (
         <div className="min-h-screen bg-gray-50 p-6 relative">
             <div className="max-w-7xl mx-auto">
-                {/* Header... (Same as before) */}
+                {/* Header */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
                     <h1 className="text-2xl font-bold text-gray-800">Order Management</h1>
                     <div className="flex items-center space-x-4 mt-4 md:mt-0">
@@ -120,6 +141,7 @@ export default function AdminOrdersPage() {
                                 className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition bg-white"
                             >
                                 <option value="all">All Orders</option>
+                                <option value="payment_review">⚠ Payment Review</option>
                                 <option value="pending">Pending</option>
                                 <option value="processing">Processing</option>
                                 <option value="dispatched">Dispatched</option>
@@ -137,6 +159,7 @@ export default function AdminOrdersPage() {
                     </div>
                 </div>
 
+                {/* Orders Table */}
                 {isLoading ? (
                     <div className="flex justify-center items-center h-64"><Loading /></div>
                 ) : (
@@ -147,7 +170,7 @@ export default function AdminOrdersPage() {
                                     <tr>
                                         <th className="py-3 px-4 text-left font-medium text-gray-500">Order ID</th>
                                         <th className="py-3 px-4 text-left font-medium text-gray-500">Customer</th>
-                                        <th className="py-3 px-4 text-left font-medium text-gray-500">Payment</th> {/* NEW */}
+                                        <th className="py-3 px-4 text-left font-medium text-gray-500">Payment</th>
                                         <th className="py-3 px-4 text-left font-medium text-gray-500">Amount</th>
                                         <th className="py-3 px-4 text-left font-medium text-gray-500">Status</th>
                                         <th className="py-3 px-4 text-left font-medium text-gray-500">Actions</th>
@@ -162,10 +185,9 @@ export default function AdminOrdersPage() {
                                                     <div className="font-medium">{order.name}</div>
                                                     <div className="text-sm text-gray-500">{order.email}</div>
                                                 </td>
-                                                {/* Payment Column */}
                                                 <td className="py-4 px-4">
                                                     <div className="flex flex-col">
-                                                        <span className="text-xs uppercase font-bold text-slate-500">{order.paymentMethod}</span>
+                                                        <span className="text-xs uppercase font-bold text-slate-500">{order.paymentMethod === 'bank' ? 'Bank Transfer' : order.paymentMethod}</span>
                                                         <span className={`text-xs font-bold ${
                                                             order.paymentStatus === "Paid" ? "text-green-600" : 
                                                             order.paymentStatus === "Rejected" ? "text-red-600" : "text-orange-500"
@@ -178,7 +200,7 @@ export default function AdminOrdersPage() {
                                                     {order.total.toLocaleString("en-LK", { style: "currency", currency: "LKR" })}
                                                 </td>
                                                 <td className="py-4 px-4">
-                                                    <span className={`px-3 py-1 rounded-full text-xs font-medium uppercase ${getStatusColor(order.status)}`}>
+                                                    <span className={`px-3 py-1 rounded-full text-xs font-medium uppercase border ${getStatusColor(order.status)}`}>
                                                         {order.status}
                                                     </span>
                                                 </td>
@@ -213,14 +235,17 @@ export default function AdminOrdersPage() {
                                     </div>
 
                                     <div className="grid md:grid-cols-2 gap-8 mb-8">
+                                        
+                                        {/* Status Column */}
                                         <div className="space-y-3">
                                             <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider">Order Status</h3>
                                             <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 flex flex-col gap-3">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-sm text-gray-600">Current Status:</span>
-                                                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${getStatusColor(activeOrder.status)}`}>{activeOrder.status}</span>
+                                                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${getStatusColor(activeOrder.status)}`}>{activeOrder.status}</span>
                                                 </div>
                                                 <select value={activeOrder.status} onChange={(e) => updateOrderStatus(activeOrder.orderId, e.target.value)} className="w-full mt-2 p-2 border border-gray-300 rounded-md text-sm outline-none bg-white">
+                                                    <option value="payment_review" disabled>Payment Review (System)</option>
                                                     <option value="pending">Pending</option>
                                                     <option value="processing">Processing</option>
                                                     <option value="dispatched">Dispatched</option>
