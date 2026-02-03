@@ -17,7 +17,7 @@ import {
   FiBox,
   FiUser,
   FiMapPin,
-  FiBell // ✅ Added Bell Icon
+  FiBell 
 } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 import Loading from "../../components/loading";
@@ -36,7 +36,6 @@ export default function RDCStaffPage() {
   const [currentRDC, setCurrentRDC] = useState("Central"); 
   const [searchQuery, setSearchQuery] = useState("");
 
-  // ✅ Notification State
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -80,7 +79,6 @@ export default function RDCStaffPage() {
       const [ordersRes, productsRes, notificationsRes] = await Promise.all([
         axios.get(import.meta.env.VITE_BACKEND_URL + "orders", { headers: { Authorization: `Bearer ${token}` } }),
         axios.get(import.meta.env.VITE_BACKEND_URL + "products"),
-        // ✅ Fetch Notifications
         axios.get(import.meta.env.VITE_BACKEND_URL + "notifications", { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] })) 
       ]);
 
@@ -89,7 +87,7 @@ export default function RDCStaffPage() {
       
       setOrders(pending);
       setProducts(productsRes.data || []);
-      setNotifications(notificationsRes.data || []); // ✅ Set notifications
+      setNotifications(notificationsRes.data || []); 
       
       await fetchInventory("Central", token); 
 
@@ -123,13 +121,8 @@ export default function RDCStaffPage() {
     }
   };
 
-  // ✅ Dismiss Notification
   const dismissNotification = async (id) => {
-    // Optimistic Update
     setNotifications(prev => prev.filter(n => n._id !== id));
-    
-    // Optional: Call backend to delete
-    // await axios.delete(import.meta.env.VITE_BACKEND_URL + `notifications/${id}`);
   };
 
   const getMergedInventory = () => {
@@ -145,7 +138,7 @@ export default function RDCStaffPage() {
     });
   };
 
-  // ACTIONS (Unchanged)
+  // ACTIONS
   const handleUpdateStock = async (productId, adjustment) => {
     const token = localStorage.getItem("token");
     try {
@@ -180,22 +173,6 @@ export default function RDCStaffPage() {
         fetchInventory(currentRDC);
     } catch (error) {
         toast.error(error.response?.data?.message || "Transfer failed");
-    }
-  };
-
-  const processOrder = async (orderId) => {
-    try {
-      const token = localStorage.getItem("token");
-      await axios.put(
-        `${import.meta.env.VITE_BACKEND_URL}orders/${orderId}/dispatched`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      toast.success(`Order ${orderId} dispatched`);
-      setOrders(orders.filter(o => o.orderId !== orderId));
-      setStats(prev => ({ ...prev, pendingOrders: prev.pendingOrders - 1 }));
-    } catch (error) {
-      toast.error("Failed to update status");
     }
   };
 
@@ -249,10 +226,7 @@ export default function RDCStaffPage() {
             <button onClick={() => setActiveTab("inventory")} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${activeTab === "inventory" ? "bg-orange-600 text-white" : "text-slate-400 hover:bg-slate-800"}`}>
               <FiPackage /> Stock Control
             </button>
-            <button onClick={() => setActiveTab("orders")} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${activeTab === "orders" ? "bg-orange-600 text-white" : "text-slate-400 hover:bg-slate-800"}`}>
-              <FiCheckCircle /> Fulfillment
-              {stats.pendingOrders > 0 && <span className="ml-auto bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">{stats.pendingOrders}</span>}
-            </button>
+            {/* ❌ REMOVED FULFILLMENT BUTTON */}
           </nav>
         </div>
       </aside>
@@ -266,14 +240,13 @@ export default function RDCStaffPage() {
             <h2 className="text-2xl font-bold text-slate-800">
                 {activeTab === "dashboard" && "Warehouse Overview"}
                 {activeTab === "inventory" && "RDC Stock Management"}
-                {activeTab === "orders" && "Dispatch Queue"}
             </h2>
             <p className="text-sm text-slate-500 mt-1">Viewing Data for: <span className="font-bold text-orange-600">{currentRDC} RDC</span></p>
           </div>
           
           <div className="flex items-center gap-4">
             
-            {/* ✅ NOTIFICATIONS DROPDOWN */}
+            {/* NOTIFICATIONS */}
             <div className="relative">
                 <button 
                     onClick={() => setShowNotifications(!showNotifications)}
@@ -354,7 +327,7 @@ export default function RDCStaffPage() {
           </div>
         </header>
 
-        {/* --- DASHBOARD TAB (Unchanged) --- */}
+        {/* --- DASHBOARD TAB --- */}
         {activeTab === "dashboard" && (
           <div className="space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -409,7 +382,7 @@ export default function RDCStaffPage() {
           </div>
         )}
 
-        {/* --- INVENTORY TAB (Unchanged) --- */}
+        {/* --- INVENTORY TAB --- */}
         {activeTab === "inventory" && (
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
             <div className="p-4 border-b border-slate-100 flex gap-4 bg-slate-50">
@@ -467,32 +440,9 @@ export default function RDCStaffPage() {
           </div>
         )}
 
-        {/* --- ORDERS TAB (Unchanged) --- */}
-        {activeTab === "orders" && (
-          <div className="space-y-4">
-            {orders.length === 0 ? (
-              <div className="text-center py-20 bg-white rounded-xl border border-dashed border-slate-300">
-                <FiCheckCircle className="mx-auto text-4xl text-green-500 mb-4" />
-                <h3 className="text-lg font-bold text-slate-700">No Pending Orders</h3>
-              </div>
-            ) : (
-                orders.map(order => (
-                    <div key={order.orderId} className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center">
-                        <div>
-                            <h3 className="font-bold text-slate-800">Order #{order.orderId}</h3>
-                            <p className="text-sm text-slate-500">{order.address}</p>
-                        </div>
-                        <div className="flex gap-4">
-                            <span className="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs font-bold uppercase self-center">{order.status}</span>
-                            <button onClick={() => processOrder(order.orderId)} className="bg-orange-600 text-white px-4 py-2 rounded font-bold hover:bg-orange-700 transition">Dispatch</button>
-                        </div>
-                    </div>
-                ))
-            )}
-          </div>
-        )}
+        {/* ❌ ORDERS TAB CONTENT REMOVED */}
 
-        {/* --- TRANSFER MODAL (Unchanged) --- */}
+        {/* TRANSFER MODAL */}
         <AnimatePresence>
             {transferModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">

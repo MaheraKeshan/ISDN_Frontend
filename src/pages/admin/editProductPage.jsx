@@ -79,7 +79,7 @@ export default function EditProductPage() {
         image: finalImageURLs,
         labelledPrice: Number(labelledPrice),
         price: Number(price),
-        stock: Number(stock),
+        
       }
 
       await axios.put(
