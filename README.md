@@ -180,20 +180,8 @@ This project was developed as a working prototype for the Advanced Software Engi
 
 👨‍💻 Authors
 
-Kavinda Gimhan
 Mahera Keshan
-Aparna Rajaguru
-Hiruni Kaveesha
 
 🔗 Repository Links
 Frontend: https://github.com/MaheraKeshan/ISDN_Frontend.git
 Backend: https://github.com/MaheraKeshan/ISDN_Backend
-
-📄 License
-
-This project is developed for academic purposes.
-
-## Academic Supervision
-This project was guided  by Nimesha Rajakaruna as part of undergraduate coursework.
-
-Git Hub Name - nimesharajakaruna1-beep
