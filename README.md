@@ -174,9 +174,6 @@ Protected Routes
 Input Validation
 Secure API communication
 
-📊 Project Status
-
-This project was developed as a working prototype for the Advanced Software Engineering module. It demonstrates how a digital platform can improve efficiency, reduce manual errors, and enhance transparency in distribution operations.
 
 👨‍💻 Authors
 
